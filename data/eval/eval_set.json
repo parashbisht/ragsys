@@ -1,0 +1,369 @@
+[
+  {
+    "id": "q001",
+    "question": "What does the acronym REALM stand for in the context of retrieval-augmented language models?",
+    "ground_truth_answer": "Retrieval-Enhanced Language Model",
+    "relevant_source": "REALM",
+    "relevant_keywords": [
+      "REALM",
+      "Retrieval-Enhanced"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q002",
+    "question": "What does RAG stand for?",
+    "ground_truth_answer": "Retrieval-Augmented Generation",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "RAG",
+      "Retrieval-Augmented Generation"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q003",
+    "question": "What is the purpose of the Ragas framework?",
+    "ground_truth_answer": "Ragas is a framework for evaluating retrieval-augmented generation (RAG) systems, providing metrics such as faithfulness, answer relevance, context precision, and context recall.",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "Ragas",
+      "evaluation",
+      "faithfulness",
+      "answer relevance"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q004",
+    "question": "What are the two main components of a RAG system?",
+    "ground_truth_answer": "A retriever and a generator (typically a large language model).",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "retriever",
+      "generator",
+      "RAG"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q005",
+    "question": "What retrieval approach does REALM use to enhance language modeling?",
+    "ground_truth_answer": "REALM uses retrieval-augmented language modeling where a retriever fetches relevant documents and a masked language model is trained to predict masked tokens given retrieved documents.",
+    "relevant_source": "REALM",
+    "relevant_keywords": [
+      "REALM",
+      "retriever",
+      "masked language model"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q006",
+    "question": "What is context precision in Ragas evaluation?",
+    "ground_truth_answer": "Context precision measures whether the retrieved context contains only relevant information for answering the question.",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "context precision",
+      "Ragas",
+      "retrieved"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q007",
+    "question": "What is context recall in Ragas evaluation?",
+    "ground_truth_answer": "Context recall measures whether all the relevant information needed to answer the question is present in the retrieved context.",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "context recall",
+      "Ragas",
+      "retrieved"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q008",
+    "question": "What does faithfulness measure in Ragas evaluation?",
+    "ground_truth_answer": "Faithfulness measures whether every claim in the generated answer is supported by the retrieved context.",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "faithfulness",
+      "Ragas",
+      "supported"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q009",
+    "question": "What is the primary difference between naive RAG and advanced RAG?",
+    "ground_truth_answer": "Advanced RAG introduces additional techniques such as query expansion, reranking, and hybrid retrieval on top of the basic retrieve-and-generate pipeline.",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "naive RAG",
+      "advanced RAG",
+      "reranking"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q010",
+    "question": "What is the arXiv identifier for the REALM paper?",
+    "ground_truth_answer": "arXiv:2002.08909",
+    "relevant_source": "REALM",
+    "relevant_keywords": [
+      "2002.08909",
+      "arXiv"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q011",
+    "question": "What is the arXiv identifier for the Ragas paper?",
+    "ground_truth_answer": "arXiv:2309.15217",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "2309.15217",
+      "arXiv"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q012",
+    "question": "What is the arXiv identifier for the RAG Survey paper?",
+    "ground_truth_answer": "arXiv:2312.10997",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "2312.10997",
+      "arXiv"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q013",
+    "question": "What is answer relevance in Ragas evaluation?",
+    "ground_truth_answer": "Answer relevance measures how well the generated answer addresses the specific question asked.",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "answer relevance",
+      "Ragas"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q014",
+    "question": "What role does the retriever play in a RAG pipeline?",
+    "ground_truth_answer": "The retriever searches a knowledge base for relevant documents or passages given a user query, which are then provided to the generator as context.",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "retriever",
+      "knowledge base",
+      "context"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q015",
+    "question": "What type of model does REALM use as its generator component?",
+    "ground_truth_answer": "REALM uses a masked language model (based on BERT/RoBERTa architecture) as its generator component.",
+    "relevant_source": "REALM",
+    "relevant_keywords": [
+      "REALM",
+      "masked language model",
+      "BERT"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q016",
+    "question": "What is hybrid retrieval in the context of RAG?",
+    "ground_truth_answer": "Hybrid retrieval combines multiple retrieval methods, typically keyword-based search (e.g., BM25) and semantic/vector search, to improve recall.",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "hybrid retrieval",
+      "BM25",
+      "semantic"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q017",
+    "question": "Why is reranking used in RAG systems?",
+    "ground_truth_answer": "Reranking is used to re-order retrieved passages by relevance to the query, improving the quality of context passed to the generator.",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "reranking",
+      "relevance",
+      "generator"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q018",
+    "question": "What is a common failure mode of RAG systems related to retrieved context?",
+    "ground_truth_answer": "Retrieved context may be irrelevant or insufficient, causing the generator to hallucinate or fail to answer the question.",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "hallucinate",
+      "irrelevant",
+      "insufficient"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q019",
+    "question": "How does REALM train its retriever?",
+    "ground_truth_answer": "REALM trains its retriever using a masked language modeling objective, where retrieved documents help predict masked tokens in the input text.",
+    "relevant_source": "REALM",
+    "relevant_keywords": [
+      "REALM",
+      "masked language modeling",
+      "retriever"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q020",
+    "question": "What are some common Ragas metrics for evaluating RAG systems?",
+    "ground_truth_answer": "Common Ragas metrics include faithfulness, answer relevance, context precision, and context recall.",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "Ragas",
+      "faithfulness",
+      "context precision",
+      "context recall"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q021",
+    "question": "What does the term retrieval-augmented mean in RAG?",
+    "ground_truth_answer": "It means that an external retrieval step is used to fetch relevant documents before generation, augmenting the language model context with external information.",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "retrieval-augmented",
+      "external",
+      "context"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q022",
+    "question": "What is one advantage of RAG over fine-tuning for knowledge updates?",
+    "ground_truth_answer": "RAG allows knowledge to be updated by modifying the document corpus without retraining or fine-tuning the language model.",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "RAG",
+      "fine-tuning",
+      "knowledge update"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q023",
+    "question": "What type of encoder does REALM use to encode queries and documents?",
+    "ground_truth_answer": "REALM uses a neural encoder (typically BERT-based) to encode both queries and documents into dense vectors for retrieval.",
+    "relevant_source": "REALM",
+    "relevant_keywords": [
+      "REALM",
+      "encoder",
+      "dense vectors"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q024",
+    "question": "What is context relevance in Ragas evaluation?",
+    "ground_truth_answer": "Context relevance measures whether the retrieved context is relevant to answering the question.",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "context relevance",
+      "Ragas"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q025",
+    "question": "Which of the following is NOT a standard Ragas metric: faithfulness, answer relevance, context precision, or accuracy?",
+    "ground_truth_answer": "accuracy",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "Ragas",
+      "accuracy"
+    ],
+    "verify": true
+  },
+  {
+    "id": "q026",
+    "question": "What year was the REALM paper published?",
+    "ground_truth_answer": "2020",
+    "relevant_source": "REALM",
+    "relevant_keywords": [
+      "REALM",
+      "2020"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q027",
+    "question": "What year was the Ragas paper published?",
+    "ground_truth_answer": "2023",
+    "relevant_source": "Ragas",
+    "relevant_keywords": [
+      "Ragas",
+      "2023"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q028",
+    "question": "What year was the RAG Survey paper published?",
+    "ground_truth_answer": "2023",
+    "relevant_source": "RAG Survey",
+    "relevant_keywords": [
+      "RAG Survey",
+      "2023"
+    ],
+    "verify": false
+  },
+  {
+    "id": "q029",
+    "question": "What is the capital of Mars?",
+    "ground_truth_answer": "The provided documents do not contain the answer.",
+    "relevant_source": "",
+    "relevant_keywords": [],
+    "unanswerable": true
+  },
+  {
+    "id": "q030",
+    "question": "Who won the 2050 Nobel Prize in Physics?",
+    "ground_truth_answer": "The provided documents do not contain the answer.",
+    "relevant_source": "",
+    "relevant_keywords": [],
+    "unanswerable": true
+  },
+  {
+    "id": "q031",
+    "question": "What is the population of Atlantis?",
+    "ground_truth_answer": "The provided documents do not contain the answer.",
+    "relevant_source": "",
+    "relevant_keywords": [],
+    "unanswerable": true
+  },
+  {
+    "id": "q032",
+    "question": "What is the secret ingredient in the recipe described in the documents?",
+    "ground_truth_answer": "The provided documents do not contain the answer.",
+    "relevant_source": "",
+    "relevant_keywords": [],
+    "unanswerable": true
+  },
+  {
+    "id": "q033",
+    "question": "What is the stock price of Nemo Corporation?",
+    "ground_truth_answer": "The provided documents do not contain the answer.",
+    "relevant_source": "",
+    "relevant_keywords": [],
+    "unanswerable": true
+  }
+]

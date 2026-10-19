@@ -7,14 +7,18 @@ Run with:
 Then visit http://localhost:8000/docs for the interactive API.
 """
 import logging
-import os
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from app.config import settings
+from app.auth import get_api_key
 from app.generation import generate_answer
 from app.retriever import HybridRetriever
 from app.schemas import FeedbackRequest, QueryRequest, QueryResponse
@@ -24,8 +28,10 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("rag")
 
 app = FastAPI(title="Production RAG API", version="0.1.0")
+
+# --- CORS (from settings, default localhost:8501) ---
 allowed_origins = [
-    origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "*").split(",")
+    origin.strip() for origin in settings.allowed_origins.split(",") if origin.strip()
 ]
 
 app.add_middleware(
@@ -35,12 +41,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# --- Rate limiting (default 20/min, configurable via RATE_LIMIT) ---
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[f"{settings.rate_limit}/minute"],
+)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 _vector_store: VectorStore | None = None
 _retriever: HybridRetriever | None = None
 
 
-@app.on_event("startup")
-def load_index() -> None:
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global _vector_store, _retriever
     index_path = Path(settings.index_dir) / "faiss.index"
     if not index_path.exists():
@@ -48,11 +62,16 @@ def load_index() -> None:
             "No index found at %s. Run `python scripts/ingest.py` first.",
             settings.index_dir,
         )
-        return
-    _vector_store = VectorStore(settings.index_dir)
-    _vector_store.load()
-    _retriever = HybridRetriever(_vector_store)
-    logger.info("Loaded index with %d chunks.", len(_vector_store.chunks))
+    else:
+        _vector_store = VectorStore(settings.index_dir)
+        _vector_store.load()
+        _retriever = HybridRetriever(_vector_store)
+        logger.info("Loaded index with %d chunks.", len(_vector_store.chunks))
+    yield
+    # Shutdown: nothing to clean up
+
+
+app.router.lifespan_context = lifespan
 
 
 @app.get("/health")
@@ -65,7 +84,11 @@ def health() -> dict:
 
 
 @app.post("/query", response_model=QueryResponse)
-def query(request: QueryRequest) -> QueryResponse:
+@limiter.limit(f"{settings.rate_limit}/minute")
+def query(
+    request: QueryRequest,
+    api_key: str | None = Depends(get_api_key),
+) -> QueryResponse:
     if _retriever is None:
         raise HTTPException(
             status_code=503,
@@ -73,6 +96,7 @@ def query(request: QueryRequest) -> QueryResponse:
         )
 
     start = time.time()
+    # request.top_k = FINAL chunk count; candidate retrieval uses settings.top_k_retrieve
     chunks = _retriever.retrieve(request.question, top_k=request.top_k)
     if not chunks:
         return QueryResponse(
@@ -92,7 +116,10 @@ def query(request: QueryRequest) -> QueryResponse:
 
 
 @app.post("/feedback")
-def feedback(request: FeedbackRequest) -> dict:
+def feedback(
+    request: FeedbackRequest,
+    api_key: str | None = Depends(get_api_key),
+) -> dict:
     # Minimal stub: append to a local log file. Swap for a real DB in
     # production so you can analyze which answers users found unhelpful.
     with open("feedback.log", "a", encoding="utf-8") as f:

@@ -24,14 +24,7 @@ from app.generation import generate_answer
 from app.retriever import HybridRetriever
 from app.vectorstore import VectorStore
 
-# --- Edit this with real questions about YOUR documents ---
-EVAL_SET = [
-    {
-        "question": "What is this document about?",
-        "expected_topic": "a high-level summary of the ingested documents",
-    },
-    # Add more: {"question": "...", "expected_topic": "..."},
-]
+EVAL_SET_PATH = Path(__file__).resolve().parent.parent / "data" / "eval" / "eval_set.json"
 
 JUDGE_PROMPT = """You are grading a RAG system's answer.
 
@@ -81,7 +74,7 @@ def judge(question: str, sources_text: str, answer: str) -> dict:
 
         client = genai.Client(api_key=settings.google_api_key)
         response = client.models.generate_content(
-            model="gemini-3.8-flash",
+            model=settings.gemini_model,
             contents=prompt,
         )
         raw = response.text
@@ -95,18 +88,30 @@ def judge(question: str, sources_text: str, answer: str) -> dict:
         return {"faithfulness": None, "relevance": None, "reasoning": f"unparseable: {raw}"}
 
 
+def load_eval_set() -> list[dict]:
+    with open(EVAL_SET_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def main() -> None:
     index_path = Path(settings.index_dir) / "faiss.index"
     if not index_path.exists():
         print("No index found. Run scripts/ingest.py first.")
         return
 
+    eval_set = load_eval_set()
+    answerable = [q for q in eval_set if not q.get("unanswerable", False)]
+    unanswerable = [q for q in eval_set if q.get("unanswerable", False)]
+
     store = VectorStore(settings.index_dir)
     store.load()
     retriever = HybridRetriever(store)
 
     results = []
-    for item in EVAL_SET:
+    refusal_correct = 0
+    refusal_total = len(unanswerable)
+
+    for item in eval_set:
         question = item["question"]
         chunks = retriever.retrieve(question)
         if not chunks:
@@ -115,20 +120,46 @@ def main() -> None:
 
         result = generate_answer(question, chunks)
         sources_text = "\n\n".join(c.text for c in chunks)
+
+        if item.get("unanswerable", False):
+            # Refusal accuracy: expected answer is the refusal message
+            is_refusal = "do not contain the answer" in result["answer"].lower()
+            if is_refusal:
+                refusal_correct += 1
+            results.append({
+                "id": item["id"],
+                "question": question,
+                "unanswerable": True,
+                "refusal": is_refusal,
+                "answer": result["answer"][:200],
+            })
+            print(f"\nQ[{item['id']}] (unanswerable): {question}")
+            print(f"A: {result['answer'][:200]}...  refused={is_refusal}")
+            continue
+
         scores = judge(question, sources_text, result["answer"])
 
-        results.append({"question": question, **scores})
-        print(f"\nQ: {question}")
+        results.append({
+            "id": item["id"],
+            "question": question,
+            "unanswerable": False,
+            **scores,
+        })
+        print(f"\nQ[{item['id']}]: {question}")
         print(f"A: {result['answer'][:200]}...")
         print(f"Scores: {scores}")
 
-    if results:
-        valid = [r for r in results if r["faithfulness"] is not None]
-        if valid:
-            avg_faith = sum(r["faithfulness"] for r in valid) / len(valid)
-            avg_rel = sum(r["relevance"] for r in valid) / len(valid)
-            print(f"\n=== Average faithfulness: {avg_faith:.2f}/5 ===")
-            print(f"=== Average relevance:    {avg_rel:.2f}/5 ===")
+    answerable_results = [r for r in results if not r.get("unanswerable", False)]
+    valid = [r for r in answerable_results if r.get("faithfulness") is not None]
+    if valid:
+        avg_faith = sum(r["faithfulness"] for r in valid) / len(valid)
+        avg_rel = sum(r["relevance"] for r in valid) / len(valid)
+        print(f"\n=== Average faithfulness: {avg_faith:.2f}/5 ===")
+        print(f"=== Average relevance:    {avg_rel:.2f}/5 ===")
+
+    if refusal_total > 0:
+        refusal_acc = refusal_correct / refusal_total
+        print(f"=== Refusal accuracy:     {refusal_acc:.2%} ({refusal_correct}/{refusal_total}) ===")
 
 
 if __name__ == "__main__":

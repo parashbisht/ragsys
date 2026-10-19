@@ -138,7 +138,30 @@ Download these papers into data/sample/ before running ingestion:
 - Ragas: https://arxiv.org/abs/2309.15217
 - RAG Survey: https://arxiv.org/abs/2312.10997
 
-## Evaluation Results
-Measured with scripts/evaluate.py using an LLM-judge approach:
-- Average Faithfulness: 5.00/5
-- Average Relevance: 5.00/5
+## Evaluation
+
+Run the retrieval ablation study and the LLM-as-judge evaluation harness:
+
+```bash
+python scripts/ablation.py
+python scripts/evaluate.py
+```
+
+`scripts/ablation.py` prints recall@1/3/5 and MRR for each retrieval mode
+(vector, bm25, hybrid, hybrid_rerank) and writes `results/ablation.json`
+and `results/ablation.md`.
+
+`scripts/evaluate.py` loads `data/eval/eval_set.json`, scores answers on
+faithfulness and relevance using an LLM-as-judge, and reports refusal
+accuracy on unanswerable questions.
+
+### Results table (TODO)
+
+| Mode | recall@1 | recall@3 | recall@5 | MRR |
+|------|----------|----------|----------|-----|
+| vector | — | — | — | — |
+| bm25 | — | — | — | — |
+| hybrid | — | — | — | — |
+| hybrid_rerank | — | — | — | — |
+
+Faithfulness: —/5 Relevance: —/5 Refusal accuracy: —

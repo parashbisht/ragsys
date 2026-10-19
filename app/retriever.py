@@ -46,47 +46,62 @@ class HybridRetriever:
             scores = scores / scores.max()
         return scores
 
-    def retrieve(self, query: str, top_k: int | None = None) -> List[Chunk]:
-        top_k = top_k or settings.top_k_retrieve
+    def retrieve(
+        self, query: str, top_k: int | None = None, mode: str = "hybrid_rerank"
+    ) -> List[Chunk]:
+        valid_modes = {"vector", "bm25", "hybrid", "hybrid_rerank"}
+        if mode not in valid_modes:
+            raise ValueError(f"Unknown retrieval mode: {mode}. Must be one of {valid_modes}")
 
-        # --- Vector search ---
+        # --- Vector search (candidates) ---
         query_vec = embed_query(query)
-        vector_results = self.vector_store.search(query_vec, top_k=top_k)
-        vector_scores = {id(c): score for c, score in vector_results}
+        vector_results = self.vector_store.search(query_vec, top_k=settings.top_k_retrieve)
 
-        # --- BM25 search ---
+        # Map chunk id -> integer index for O(1) lookups
+        chunk_id_to_idx = {c.id: i for i, c in enumerate(self.chunks)}
+
+        if mode == "vector":
+            return [c for c, _ in vector_results][:top_k] if top_k else [c for c, _ in vector_results]
+
+        # --- BM25 search (candidates) ---
         bm25_scores_all = self._bm25_scores(query)
-        top_bm25_idx = np.argsort(bm25_scores_all)[::-1][:top_k]
+        top_bm25_idx = np.argsort(bm25_scores_all)[::-1][: settings.top_k_retrieve]
 
-        # --- Merge candidate pool ---
-        candidates: dict[int, Chunk] = {}
-        for c, _ in vector_results:
-            candidates[id(c)] = c
-        for idx in top_bm25_idx:
-            c = self.chunks[idx]
-            candidates[id(c)] = c
+        if mode == "bm25":
+            return [self.chunks[int(i)] for i in top_bm25_idx][:top_k] if top_k else [self.chunks[int(i)] for i in top_bm25_idx]
 
-        # --- Fuse scores (weighted sum) ---
+        # --- Hybrid: fuse scores (weighted sum) using integer indices ---
+        vector_scores: dict[int, float] = {}
+        for c, score in vector_results:
+            idx = chunk_id_to_idx.get(c.id)
+            if idx is not None:
+                vector_scores[idx] = score
+
         alpha = settings.hybrid_alpha
-        fused: List[tuple[Chunk, float]] = []
-        for c in candidates.values():
-            v_score = vector_scores.get(id(c), 0.0)
-            b_idx = self.chunks.index(c) if c in self.chunks else None
-            b_score = bm25_scores_all[b_idx] if b_idx is not None else 0.0
+        candidate_indices = set(vector_scores.keys()) | set(int(i) for i in top_bm25_idx)
+        fused: List[tuple[int, float]] = []
+        for idx in candidate_indices:
+            v_score = vector_scores.get(idx, 0.0)
+            b_score = float(bm25_scores_all[idx])
             fused_score = alpha * v_score + (1 - alpha) * b_score
-            fused.append((c, fused_score))
+            fused.append((idx, fused_score))
 
         fused.sort(key=lambda x: x[1], reverse=True)
-        candidate_chunks = [c for c, _ in fused[:top_k]]
+        top_candidate_indices = [idx for idx, _ in fused[: settings.top_k_retrieve]]
+        candidate_chunks = [self.chunks[idx] for idx in top_candidate_indices]
 
-        # --- Rerank with cross-encoder ---
-        return self._rerank(query, candidate_chunks)
+        if mode == "hybrid":
+            final_n = top_k if top_k is not None else settings.top_k_final
+            return candidate_chunks[:final_n]
 
-    def _rerank(self, query: str, chunks: List[Chunk]) -> List[Chunk]:
+        # mode == "hybrid_rerank": rerank with cross-encoder
+        return self._rerank(query, candidate_chunks, top_k if top_k is not None else settings.top_k_final)
+
+    def _rerank(self, query: str, chunks: List[Chunk], top_k: int) -> List[Chunk]:
         if not chunks:
             return []
         reranker = _get_reranker()
         pairs = [[query, c.text] for c in chunks]
         scores = reranker.predict(pairs)
         ranked = sorted(zip(chunks, scores), key=lambda x: x[1], reverse=True)
-        return [c for c, _ in ranked[: settings.top_k_final]]
+        return [c for c, _ in ranked[:top_k]]

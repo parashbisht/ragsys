@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     top_k_final: int = 4
     hybrid_alpha: float = 0.5  # 0 = pure BM25, 1 = pure vector
 
+    api_keys: str = ""  # comma-separated API keys; empty = auth disabled
+    allowed_origins: str = "http://localhost:8501"  # comma-separated CORS origins
+    rate_limit: int = 20  # requests per minute for /query
+
     class Config:
         env_file = ".env"
 
