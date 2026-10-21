@@ -8,7 +8,6 @@ disabled and a warning is logged at import time.
 import logging
 
 from fastapi import HTTPException, Header
-from fastapi.security.utils import get_authorization_scheme_param
 
 from app.config import settings
 
