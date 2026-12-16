@@ -29,6 +29,8 @@ RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 MODES = ["vector", "bm25", "hybrid", "hybrid_rerank"]
 K_VALUES = [1, 3, 5]
 
+SOURCE_MAP = {"REALM": "2002.08909v1.pdf", "Ragas": "2309.15217v2.pdf", "RAG Survey": "rag_test.pdf"}
+
 
 def load_eval_set() -> list[dict]:
     with open(EVAL_SET_PATH, "r", encoding="utf-8") as f:
@@ -40,7 +42,7 @@ def is_hit(chunks, relevant_source: str, relevant_keywords: list[str]) -> bool:
     if not relevant_source or not relevant_keywords:
         return False
     for c in chunks:
-        if c.source != relevant_source:
+        if c.source != SOURCE_MAP.get(relevant_source, relevant_source):
             continue
         text_lower = c.text.lower()
         if any(kw.lower() in text_lower for kw in relevant_keywords):
@@ -63,7 +65,7 @@ def evaluate_mode(retriever: HybridRetriever, questions: list[dict], mode: str) 
         # Find first hit rank
         first_hit_rank = None
         for rank, c in enumerate(chunks, start=1):
-            if c.source == q["relevant_source"]:
+            if c.source == SOURCE_MAP.get(q["relevant_source"], q["relevant_source"]):
                 text_lower = c.text.lower()
                 if any(kw.lower() in text_lower for kw in q["relevant_keywords"]):
                     first_hit_rank = rank

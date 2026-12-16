@@ -32,6 +32,17 @@ class VectorStore:
         self.index = faiss.IndexFlatIP(dim)
         self.index.add(vectors)
 
+    def add_chunks(self, new_chunks: List[Chunk]) -> None:
+        if not new_chunks:
+            return
+        if self.index is None:
+            raise RuntimeError("Index not loaded. Call load() or build() first.")
+
+        new_vectors = embed_texts([chunk.text for chunk in new_chunks])
+        self.index.add(new_vectors)
+        self.chunks.extend(new_chunks)
+        self.save()
+
     def save(self) -> None:
         self.index_dir.mkdir(parents=True, exist_ok=True)
         faiss.write_index(self.index, str(self.index_dir / "faiss.index"))

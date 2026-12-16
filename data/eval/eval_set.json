@@ -2,11 +2,11 @@
   {
     "id": "q001",
     "question": "What does the acronym REALM stand for in the context of retrieval-augmented language models?",
-    "ground_truth_answer": "Retrieval-Enhanced Language Model",
+    "ground_truth_answer": "Retrieval-Augmented Language Model Pre-Training",
     "relevant_source": "REALM",
     "relevant_keywords": [
       "REALM",
-      "Retrieval-Enhanced"
+      "Retrieval-Augmented Language Model"
     ],
     "verify": true
   },

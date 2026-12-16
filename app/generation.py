@@ -4,7 +4,7 @@ its sources. We number the chunks and instruct the model to reference
 them inline (e.g. "[1]"), then return the numbered source list alongside
 the answer so the UI can render clickable citations.
 """
-from typing import List
+from typing import  List
 
 from app.config import settings
 from app.ingestion import Chunk
@@ -28,32 +28,9 @@ def _build_context(chunks: List[Chunk]) -> str:
     return "\n\n".join(parts)
 
 
-def _call_anthropic(prompt: str) -> str:
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    response = client.messages.create(
-        model=settings.anthropic_model,
-        max_tokens=1000,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return "".join(block.text for block in response.content if block.type == "text")
-
-
-def _call_openai(prompt: str) -> str:
-    from openai import OpenAI
-
-    client = OpenAI(api_key=settings.openai_api_key)
-    response = client.chat.completions.create(
-        model=settings.openai_model,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ],
-        max_tokens=1000,
-    )
-    return response.choices[0].message.content
+def _build_prompt(query: str, chunks: List[Chunk]) -> str:
+    context = _build_context(chunks)
+    return f"Sources:\n\n{context}\n\nQuestion: {query}\n\nAnswer:"
 
 
 def _call_gemini(prompt: str) -> str:
@@ -63,7 +40,8 @@ def _call_gemini(prompt: str) -> str:
 
     client = genai.Client(api_key=settings.google_api_key)
 
-    for attempt in range(3):
+    wait_times = [5, 10, 20, 40]
+    for attempt in range(5):
         try:
             response = client.models.generate_content(
                 model=settings.gemini_model,
@@ -72,10 +50,10 @@ def _call_gemini(prompt: str) -> str:
 
             return response.text
 
-        except errors.ServerError as e:
-            if getattr(e, "status_code", None) == 503:
-                if attempt < 2:
-                    wait_time = 2 ** attempt
+        except (errors.ServerError, errors.ClientError) as e:
+            if getattr(e, "code", None) in (503, 429):
+                if attempt < 4:
+                    wait_time = wait_times[attempt]
 
                     print(
                         f"Gemini temporarily unavailable. "
@@ -87,19 +65,10 @@ def _call_gemini(prompt: str) -> str:
 
             raise
 
-
 def generate_answer(query: str, chunks: List[Chunk]) -> dict:
-    context = _build_context(chunks)
-    prompt = f"Sources:\n\n{context}\n\nQuestion: {query}\n\nAnswer:"
+    prompt = _build_prompt(query, chunks)
 
-    if settings.llm_provider == "anthropic":
-        answer = _call_anthropic(prompt)
-    elif settings.llm_provider == "openai":
-        answer = _call_openai(prompt)
-    elif settings.llm_provider == "gemini":
-        answer = _call_gemini(prompt)
-    else:
-        raise ValueError(f"Unknown LLM_PROVIDER: {settings.llm_provider}")
+    answer = _call_gemini(prompt)
 
     return {
         "answer": answer,

@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 class QueryRequest(BaseModel):
     question: str
     top_k: int | None = Field(default=None, ge=1, le=20)
+   
 
 
 class Source(BaseModel):

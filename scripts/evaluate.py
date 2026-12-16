@@ -15,6 +15,7 @@ Usage:
 """
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -49,37 +50,14 @@ Respond ONLY with JSON: {{"faithfulness": <int>, "relevance": <int>, "reasoning"
 def judge(question: str, sources_text: str, answer: str) -> dict:
     prompt = JUDGE_PROMPT.format(question=question, sources=sources_text, answer=answer)
 
-    if settings.llm_provider == "anthropic":
-        import anthropic
+    from google import genai
 
-        client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-        response = client.messages.create(
-            model=settings.anthropic_model,
-            max_tokens=200,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        raw = "".join(b.text for b in response.content if b.type == "text")
-    elif settings.llm_provider == "openai":
-        from openai import OpenAI
-
-        client = OpenAI(api_key=settings.openai_api_key)
-        response = client.chat.completions.create(
-            model=settings.openai_model,
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=200,
-        )
-        raw = response.choices[0].message.content
-    elif settings.llm_provider == "gemini":
-        from google import genai
-
-        client = genai.Client(api_key=settings.google_api_key)
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=prompt,
-        )
-        raw = response.text
-    else:
-        raise ValueError(f"Unknown LLM_PROVIDER: {settings.llm_provider}")
+    client = genai.Client(api_key=settings.google_api_key)
+    response = client.models.generate_content(
+        model=settings.gemini_model,
+        contents=prompt,
+    )
+    raw = response.text
 
     raw = raw.strip().strip("```json").strip("```").strip()
     try:
@@ -112,42 +90,50 @@ def main() -> None:
     refusal_total = len(unanswerable)
 
     for item in eval_set:
-        question = item["question"]
-        chunks = retriever.retrieve(question)
-        if not chunks:
-            print(f"[SKIP] No chunks retrieved for: {question}")
-            continue
+        try:
+            question = item["question"]
+            chunks = retriever.retrieve(question)
+            if not chunks:
+                print(f"[SKIP] No chunks retrieved for: {question}")
+                continue
 
-        result = generate_answer(question, chunks)
-        sources_text = "\n\n".join(c.text for c in chunks)
+            result = generate_answer(question, chunks)
+            sources_text = "\n\n".join(c.text for c in chunks)
 
-        if item.get("unanswerable", False):
-            # Refusal accuracy: expected answer is the refusal message
-            is_refusal = "do not contain the answer" in result["answer"].lower()
-            if is_refusal:
-                refusal_correct += 1
+            if item.get("unanswerable", False):
+                # Refusal accuracy: expected answer is the refusal message
+                is_refusal = any(
+                    phrase in result["answer"].lower()
+                    for phrase in ("do not contain", "does not contain", "not contain the answer")
+                )
+                if is_refusal:
+                    refusal_correct += 1
+                results.append({
+                    "id": item["id"],
+                    "question": question,
+                    "unanswerable": True,
+                    "refusal": is_refusal,
+                    "answer": result["answer"][:200],
+                })
+                print(f"\nQ[{item['id']}] (unanswerable): {question}")
+                print(f"A: {result['answer'][:200]}...  refused={is_refusal}")
+                continue
+
+            scores = judge(question, sources_text, result["answer"])
+
             results.append({
                 "id": item["id"],
                 "question": question,
-                "unanswerable": True,
-                "refusal": is_refusal,
-                "answer": result["answer"][:200],
+                "unanswerable": False,
+                **scores,
             })
-            print(f"\nQ[{item['id']}] (unanswerable): {question}")
-            print(f"A: {result['answer'][:200]}...  refused={is_refusal}")
-            continue
-
-        scores = judge(question, sources_text, result["answer"])
-
-        results.append({
-            "id": item["id"],
-            "question": question,
-            "unanswerable": False,
-            **scores,
-        })
-        print(f"\nQ[{item['id']}]: {question}")
-        print(f"A: {result['answer'][:200]}...")
-        print(f"Scores: {scores}")
+            print(f"\nQ[{item['id']}]: {question}")
+            print(f"A: {result['answer'][:200]}...")
+            print(f"Scores: {scores}")
+        except Exception as e:
+            print(f"[ERROR] {item['id']}: {e}")
+        finally:
+            time.sleep(3)
 
     answerable_results = [r for r in results if not r.get("unanswerable", False)]
     valid = [r for r in answerable_results if r.get("faithfulness") is not None]
