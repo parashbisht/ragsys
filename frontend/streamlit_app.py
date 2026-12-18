@@ -1,20 +1,55 @@
 """
-Minimal chat UI for the RAG API.
-
-Run with:
-    streamlit run frontend/streamlit_app.py
-
-Assumes the FastAPI backend is running at http://localhost:8000
-(set API_URL env var to point elsewhere, e.g. your deployed backend).
+Minimal chat UI for the RAG API (runs standalone on Streamlit Cloud or against a remote API_URL).
 """
 import hashlib
-import re
 import os
+import re
+import sys
+from pathlib import Path
 
 import requests
 import streamlit as st
 
-API_URL = os.environ.get("API_URL", "http://localhost:8000")
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+try:
+    for key, value in st.secrets.items():
+        if isinstance(value, str) and key not in os.environ:
+            os.environ[key] = value
+except Exception:
+    pass
+
+API_URL = os.environ.get("API_URL", "").strip()
+
+
+@st.cache_resource
+def get_in_process_client():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    return TestClient(app)
+
+
+def api_get(path: str, timeout: int = 10):
+    if API_URL:
+        resp = requests.get(f"{API_URL}{path}", timeout=timeout)
+        resp.raise_for_status()
+        return resp.json()
+    resp = get_in_process_client().get(path)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def api_post(path: str, json=None, files=None, timeout=180):
+    if API_URL:
+        resp = requests.post(f"{API_URL}{path}", json=json, files=files, timeout=timeout)
+        resp.raise_for_status()
+        return resp.json()
+    resp = get_in_process_client().post(path, json=json, files=files)
+    resp.raise_for_status()
+    return resp.json()
+
 
 st.set_page_config(page_title="Chat with your docs", page_icon="💬")
 st.title("💬 Chat with your docs")
@@ -35,8 +70,8 @@ if uploaded_file is not None:
     uploaded_digest = hashlib.sha256(upload_identity).hexdigest()
     if uploaded_digest != st.session_state.uploaded_document_digest:
         try:
-            response = requests.post(
-                f"{API_URL}/upload",
+            upload_result = api_post(
+                "/upload",
                 files={
                     "file": (
                         uploaded_file.name,
@@ -46,13 +81,11 @@ if uploaded_file is not None:
                 },
                 timeout=(10, 300),
             )
-            response.raise_for_status()
-            upload_result = response.json()
             filename = upload_result["filename"]
             chunks_added = upload_result["chunks_added"]
             st.sidebar.success(f"Indexed {filename} ({chunks_added} chunks)")
             st.session_state.uploaded_document_digest = uploaded_digest
-        except (requests.exceptions.RequestException, ValueError, KeyError) as error:
+        except Exception as error:
             st.sidebar.error(f"Could not upload {uploaded_file.name}: {error}")
 else:
     st.session_state.uploaded_document_digest = None
@@ -60,12 +93,10 @@ else:
 st.sidebar.divider()
 st.sidebar.subheader("Index Inspector")
 try:
-    index_response = requests.get(f"{API_URL}/health", timeout=10)
-    index_response.raise_for_status()
-    index_stats = index_response.json()
+    index_stats = api_get("/health", timeout=10)
     st.sidebar.metric("Indexed documents", index_stats.get("num_documents", 0))
     st.sidebar.metric("Indexed chunks", index_stats.get("num_chunks", 0))
-except (requests.exceptions.RequestException, ValueError):
+except Exception:
     st.sidebar.caption("Index stats are unavailable.")
 
 st.sidebar.divider()
@@ -75,13 +106,13 @@ show_retrieval_debug = st.sidebar.toggle("Show retrieval debug scores", value=Tr
 def send_feedback(question: str, answer: str, helpful: bool) -> None:
     """Fire-and-forget feedback to the API."""
     try:
-        requests.post(
-            f"{API_URL}/feedback",
+        api_post(
+            "/feedback",
             json={"question": question, "answer": answer, "helpful": helpful},
             timeout=30,
         )
-    except requests.exceptions.RequestException:
-        pass  # UI should not block on feedback
+    except Exception:
+        pass
 
 
 def highlight_citations(answer: str) -> str:
@@ -127,7 +158,8 @@ def render_feedback(question: str, answer: str, msg_idx: int) -> None:
         on_click=send_feedback,
         args=(question, answer, False),
     )
-# Render history from session state
+
+
 for i, turn in enumerate(st.session_state.history):
     with st.chat_message(turn["role"]):
         if turn["role"] == "assistant":
@@ -148,13 +180,11 @@ if question:
     with st.chat_message("assistant"):
         with st.spinner("Retrieving and generating..."):
             try:
-                resp = requests.post(
-                    f"{API_URL}/query",
+                data = api_post(
+                    "/query",
                     json={"question": question},
                     timeout=180,
                 )
-                resp.raise_for_status()
-                data = resp.json()
                 answer = data["answer"]
                 sources = data.get("sources", [])
 
@@ -165,7 +195,5 @@ if question:
                 st.session_state.history.append(
                     {"role": "assistant", "content": answer, "sources": sources}
                 )
-            except requests.exceptions.RequestException as e:
-                st.error(f"Couldn't reach the API at {API_URL}. Is it running? ({e})")
-            except RuntimeError as e:
-                st.error(f"Answer streaming failed: {e}")
+            except Exception as e:
+                st.error(f"Query failed: {e}")
